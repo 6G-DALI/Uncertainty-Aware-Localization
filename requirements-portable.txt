@@ -11,9 +11,8 @@
 # e.g. pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cu121
 
 # Uncertainty-quantification package (ADN backbone, Nomadic datamodule, CQR, aSCP),
-# pinned to a commit of https://github.com/pmarantis/trustworthy-uq (switch back to
-# https://github.com/6G-DALI/trustworthy-uq once the fork's changes are merged upstream)
-trustworthy-uq @ git+https://github.com/pmarantis/trustworthy-uq.git@9d64d8b6b35cc8147eaddcfdaf17ea289afd7df2
+# pinned to a commit of https://github.com/6G-DALI/trustworthy-uq
+trustworthy-uq @ git+https://github.com/6G-DALI/trustworthy-uq.git@f92f491e857533963bdff788bad6e6973beb8b1a
 
 torch==2.5.1
 lightning==2.5.6

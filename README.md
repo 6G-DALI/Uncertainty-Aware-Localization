@@ -59,7 +59,7 @@ SLA breaches compared with the ADN alone, which gets a fixed circle with the mea
 
 The dataset covers only four user positions, so these results do not show the accuracy anywhere else in the room. Results for the per-scenario experiments and for the vanilla and no-augmentation backbones are not included yet.
 
-Create a Python 3.10–3.12 virtual environment and install the dependencies with `pip install -r requirements-portable.txt`. This installs the [trustworthy-uq](https://github.com/pmarantis/trustworthy-uq) package (pinned to a specific commit), which provides the ADN backbone (`AttentionDenseNet`) and the Nomadic datamodule (`NomadicLocalizationDataModule`) used by the scripts. `models.py` and `dataset.py` are kept as thin re-exports of the package, so `from models import AttentionDenseNet` and `from dataset import NomadicLocalizationDataModule` still work. `requirements.txt` is the full Windows conda export of the original experiment environment and is kept for reference; it contains local `file:///` paths and is not installable on other machines.
+Create a Python 3.10–3.12 virtual environment and install the dependencies with `pip install -r requirements-portable.txt`. This installs the [trustworthy-uq](https://github.com/6G-DALI/trustworthy-uq) package (pinned to a specific commit), which provides the ADN backbone (`AttentionDenseNet`) and the Nomadic datamodule (`NomadicLocalizationDataModule`) used by the scripts. `models.py` and `dataset.py` are kept as thin re-exports of the package, so `from models import AttentionDenseNet` and `from dataset import NomadicLocalizationDataModule` still work. `requirements.txt` is the full Windows conda export of the original experiment environment and is kept for reference; it contains local `file:///` paths and is not installable on other machines.
 
 Set up MLflow tracking URI (in a separate shell):
 
@@ -411,16 +411,16 @@ python online_localization.py --sla 0.95 --max-radius-mm 100 --output stream.jso
 
 ###### \#### Running the paper experiments on the trustworthy-uq engine
 
-`Trustworthy_Localization_Experiments_uq_engine.py` runs the same workflows (ASCP / CQR, pooled / single scenario, load or train the ADN backbone, CQR head and ASCP scale model, single-sample plot) as a thin wrapper over `trustworthy_uq.LocalizationUQ.run_experiment`. The models, splits, conformal calibration, evaluation and CSV / JSON / plot artifacts come from the [trustworthy-uq](https://github.com/pmarantis/trustworthy-uq) package; the script only maps the configuration, seeds the run and logs to MLflow. `Trustworthy_Localization_Experiments_full_modular.py` is kept as the reference implementation.
+`Trustworthy_Localization_Experiments_uq_engine.py` runs the same workflows (ASCP / CQR, pooled / single scenario, load or train the ADN backbone, CQR head and ASCP scale model, single-sample plot) as a thin wrapper over `trustworthy_uq.LocalizationUQ.run_experiment`. The models, splits, conformal calibration, evaluation and CSV / JSON / plot artifacts come from the [trustworthy-uq](https://github.com/6G-DALI/trustworthy-uq) package; the script only maps the configuration, seeds the run and logs to MLflow. `Trustworthy_Localization_Experiments_full_modular.py` is kept as the reference implementation.
 
 ```bash
-pip install git+https://github.com/pmarantis/trustworthy-uq.git
+pip install git+https://github.com/6G-DALI/trustworthy-uq.git
 python Trustworthy_Localization_Experiments_uq_engine.py --method CQR --eval-mode pooled
 python Trustworthy_Localization_Experiments_uq_engine.py --method ASCP --eval-mode pooled
 python Trustworthy_Localization_Experiments_uq_engine.py --method CQR --eval-mode single --scenario 3 --train-cqr-head
 ```
 
-The package is installed from the [pmarantis/trustworthy-uq](https://github.com/pmarantis/trustworthy-uq) fork for now, since it carries the fixes this script needs (e.g. the augmentation-name fix for training the ADN from scratch). Switch the URL back to `6G-DALI/trustworthy-uq` once those changes are merged upstream.
+The package is installed from [6G-DALI/trustworthy-uq](https://github.com/6G-DALI/trustworthy-uq). `requirements-portable.txt` pins a specific commit; the command above installs the latest `main`.
 
 The configuration block at the top of the script uses the same variable names and defaults as the original script, and every setting can also be overridden on the command line (`--help`). Use `--no-mlflow` to run without an MLflow server. Outputs go to `output/corrected_labels/uq_engine_experiments/<pooled_scenarios|single_scenario_<id>>/<METHOD>`; MLflow runs are named `uq_engine_experiments-<METHOD>` and use the same metric names as the original script (e.g. `cqr_0p95_true_coverage`, `adaptivescp_scale_0p95_true_coverage`).
 
