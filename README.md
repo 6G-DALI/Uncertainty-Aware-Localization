@@ -30,7 +30,36 @@ Attention Dense Net and the data preprocessing/augmentation methods are derived 
 
 The ULA subset of the nomadic dataset from https://ieee-dataport.org/open-access/ultra-dense-indoor-mamimo-csi-dataset is used as data. Download (or extract the provided "data.rar" file) and place the `nomadic_dataset` directory under `data/` (resulting in `data/nomadic_dataset/ULA_lab_LoS`).
 
-Use `pip install -r requirements.txt` to prepare a virtual environment for running the repository.
+#### Required preparation: labels and antenna order
+
+The dataset's `user_positions.npy` lists the 252,004 grid points of the dense dataset, and the published ADN expects a different antenna order from the raw files. Two scripts prepare the data and the models:
+
+```bash
+python prepare_kul_nomadic.py       # writes data/nomadic_dataset_prepared (the four user positions, antenna order of the ADN paper)
+python fetch_corrected_models.py    # downloads the published ADN and adds the UQ heads trained on the prepared data
+```
+
+All experiment scripts read these files by default. With this setup, the published ADN gives a mean error of 66.34 mm in the changing scenarios, which is the value logged by its authors (66 mm in the paper).
+
+Pooled results (scenarios 0 to 5, 1,728 test samples, seed 42, one run), stored in `output/corrected_labels`:
+
+| Target | CQR coverage | CQR mean / median radius | Adaptive SCP coverage | Adaptive SCP mean / median radius |
+| --- | --- | --- | --- | --- |
+| 90% | 89.2% | 97 / 62 mm | 88.6% | 124 / 60 mm |
+| 95% | 93.8% | 110 / 77 mm | 94.2% | 158 / 77 mm |
+| 99% | 98.6% | 187 / 153 mm | 99.1% | 288 / 139 mm |
+
+SLA breaches compared with the ADN alone, which gets a fixed circle with the mean CQR radius (`sla_breach_reduction.py`):
+
+| Target | ADN breach | CQR breach | Reduction |
+| --- | --- | --- | --- |
+| 90% | 21.1% | 10.8% | 48.6% |
+| 95% | 18.4% | 6.2% | 66.4% |
+| 99% | 10.1% | 1.4% | 85.6% |
+
+The dataset covers only four user positions, so these results do not show the accuracy anywhere else in the room. Results for the per-scenario experiments and for the vanilla and no-augmentation backbones are not included yet.
+
+Create a Python 3.10–3.12 virtual environment and install the dependencies with `pip install -r requirements-portable.txt`. This installs the [trustworthy-uq](https://github.com/pmarantis/trustworthy-uq) package (pinned to a specific commit), which provides the ADN backbone (`AttentionDenseNet`) and the Nomadic datamodule (`NomadicLocalizationDataModule`) used by the scripts. `models.py` and `dataset.py` are kept as thin re-exports of the package, so `from models import AttentionDenseNet` and `from dataset import NomadicLocalizationDataModule` still work. `requirements.txt` is the full Windows conda export of the original experiment environment and is kept for reference; it contains local `file:///` paths and is not installable on other machines.
 
 Set up MLflow tracking URI (in a separate shell):
 
@@ -176,7 +205,7 @@ Other variables such as `SEED`, `DATA_DIR`, `TRACKING_URI`, `EXPERIMENT_NAME`, a
 
 &#x20;  - Calibrates adaptive radii for `SLA_LEVELS`.
 
-&#x20;  - Logs metrics, prediction CSVs, and coverage/radius figures to `output/unified_conformal_experiments/pooled_scenarios/ASCP` and MLflow.
+&#x20;  - Logs metrics, prediction CSVs, and coverage/radius figures to `output/corrected_labels/unified_conformal_experiments/pooled_scenarios/ASCP` and MLflow.
 
 
 
@@ -210,7 +239,7 @@ Other variables such as `SEED`, `DATA_DIR`, `TRACKING_URI`, `EXPERIMENT_NAME`, a
 
 &#x20;  - Computes empirical coverage and mean radii per SLA.
 
-&#x20;  - Logs metrics, prediction CSVs, and figures under `output/unified_conformal_experiments/pooled_scenarios/CQR` and to MLflow.
+&#x20;  - Logs metrics, prediction CSVs, and figures under `output/corrected_labels/unified_conformal_experiments/pooled_scenarios/CQR` and to MLflow.
 
 
 
@@ -242,7 +271,7 @@ Other variables such as `SEED`, `DATA_DIR`, `TRACKING_URI`, `EXPERIMENT_NAME`, a
 
 &#x20;  - Calibrates SLA-specific radii and computes scenario-level coverage and radius metrics.
 
-&#x20;  - Logs metrics and predictions under `output/unified_conformal_experiments/single_scenario\_<id>/CQR` and MLflow.\
+&#x20;  - Logs metrics and predictions under `output/corrected_labels/unified_conformal_experiments/single_scenario\_<id>/CQR` and MLflow.\
 
 
 
@@ -300,7 +329,7 @@ The unified script optionally supports a per-sample evaluation workflow that vis
 
 
 
-Plots are stored under `output/unified\_conformal\_experiments/.../figures\_single\_samples` and logged as MLflow artifacts in nested runs named `single_sample_ASCP\_\*` or `single_sample_CQR\_\*`.
+Plots are stored under `output/corrected\_labels/unified\_conformal\_experiments/.../figures\_single\_samples` and logged as MLflow artifacts in nested runs named `single_sample_ASCP\_\*` or `single_sample_CQR\_\*`.
 
 
 
@@ -308,34 +337,16 @@ Plots are stored under `output/unified\_conformal\_experiments/.../figures\_sing
 
 
 
-For reproducibility of the original paper experiments, you can use explicit ADN backbone checkpoints or ADN CQR head checkpoints without training:
+`fetch_corrected_models.py` writes the checkpoints that the scripts use by default:
 
-\# random attenuation augmentation checkpoint model (best)
+```python
+BACKBONE_CHECKPOINT_PATH = r"./checkpoints/corrected_labels/best_model.ckpt"        # published ADN, random attenuation
+CQR_HEAD_CHECKPOINT_PATH = r"./checkpoints/corrected_labels/best_cqr_head.ckpt"     # CQR head
+```
 
-\# BACKBONE_CHECKPOINT_PATH = r".\mlartifacts\851097306110734214\c5ce26cc459c457fb37c42b721f203d6\artifacts\checkpoints\best_model.ckpt"
+The Adaptive SCP scale model is `checkpoints/corrected_labels/best_ascp_scale.ckpt`.
 
-
-
-\# vanilla augmentation checkpoint model
-
-\# BACKBONE_CHECKPOINT_PATH = r".\mlartifacts\851097306110734214\8a31fb1083504eb580e14437b0002d5c\artifacts\checkpoints\best_model.ckpt"
-
-
-
-\# no augmentation checkpoint model
-
-BACKBONE\_CHECKPOINT\_PATH = r".\mlartifacts\851097306110734214\4b7c1e2582a04239ab3fbfe0957605c3\artifacts\checkpoints\best_model.ckpt"
-
-
-
-Example for CQR trained head backbone:
-USE_EXISTING_CQR_HEAD: bool = True 
-
-CQR_HEAD_CHECKPOINT_PATH: Optional\[str] = r'./483259487935076753/fa4d15510f974de586300cc61026b010/checkpoints/best_cqr_head.ckpt'
-
-
-
-For the best-performing paper setting, use the random attenuation checkpoint. The no-augmentation and vanilla checkpoints can be selected to reproduce the corresponding ablation results.
+To run the augmentation ablations, train no-augmentation and vanilla backbones on the prepared data (`--train-adn --adn-augment ...`).
 
 
 
@@ -374,4 +385,47 @@ The scenario-level datasets use dynamic scenario IDs and sample construction bas
 The loaded dataset, ADN backbone model, and CQR trained head model can all be trained from scratch or loaded via APIs as artifacts, instead of the current manual configuration.
 
 Similarly, the output metrics and artifacts are all saved both locally and on the MLflow server, and can be retrieved via APIs as needed. Further enhancing a demo-style run, the single-test sample workflow can be used to provide uncertainty artifacts (plots and metrics) for the localization of streaming input test samples for a selected SLA target (e.g., 90, 95, or 99 % coverage). 
+
+
+
+
+#### Online inference with trust radii (trustworthy-uq)
+
+`full_workflow.py` runs the packaged workflow (`trustworthy_uq.LocalizationUQ.run_experiment`) and, with `SAVE_ENGINE = True`, saves the calibrated engine (ADN backbone, UQ head, conformal offsets and SLA levels) to `package_functional_test/engine_corrected_labels/`. The engine can then be reloaded in any process without the dataset:
+
+```python
+from trustworthy_uq import TrustedLocalizer
+
+localizer = TrustedLocalizer.load("package_functional_test/engine_corrected_labels")
+result = localizer.locate(csi)        # complex CSI in the prepared antenna order, shape (64, 100)
+result.position_mm                    # predicted (x, y) in mm
+result.radius(0.95)                   # 95% conformal trust radius in mm
+result.meets(100.0, sla=0.95)         # True if the 95% radius is <= 100 mm
+```
+
+`online_localization.py` demonstrates this as a stream: it loads the engine (or builds it once from the ADN and CQR checkpoints written by `fetch_corrected_models.py`), replays the held-out test measurements one at a time from the raw `.npy` files, accepts or rejects each fix against an accuracy requirement, and reports running coverage and latency:
+
+```bash
+python online_localization.py --sla 0.95 --max-radius-mm 100 --output stream.jsonl
+```
+
+###### \#### Running the paper experiments on the trustworthy-uq engine
+
+`Trustworthy_Localization_Experiments_uq_engine.py` runs the same workflows (ASCP / CQR, pooled / single scenario, load or train the ADN backbone, CQR head and ASCP scale model, single-sample plot) as a thin wrapper over `trustworthy_uq.LocalizationUQ.run_experiment`. The models, splits, conformal calibration, evaluation and CSV / JSON / plot artifacts come from the [trustworthy-uq](https://github.com/pmarantis/trustworthy-uq) package; the script only maps the configuration, seeds the run and logs to MLflow. `Trustworthy_Localization_Experiments_full_modular.py` is kept as the reference implementation.
+
+```bash
+pip install git+https://github.com/pmarantis/trustworthy-uq.git
+python Trustworthy_Localization_Experiments_uq_engine.py --method CQR --eval-mode pooled
+python Trustworthy_Localization_Experiments_uq_engine.py --method ASCP --eval-mode pooled
+python Trustworthy_Localization_Experiments_uq_engine.py --method CQR --eval-mode single --scenario 3 --train-cqr-head
+```
+
+The package is installed from the [pmarantis/trustworthy-uq](https://github.com/pmarantis/trustworthy-uq) fork for now, since it carries the fixes this script needs (e.g. the augmentation-name fix for training the ADN from scratch). Switch the URL back to `6G-DALI/trustworthy-uq` once those changes are merged upstream.
+
+The configuration block at the top of the script uses the same variable names and defaults as the original script, and every setting can also be overridden on the command line (`--help`). Use `--no-mlflow` to run without an MLflow server. Outputs go to `output/corrected_labels/uq_engine_experiments/<pooled_scenarios|single_scenario_<id>>/<METHOD>`; MLflow runs are named `uq_engine_experiments-<METHOD>` and use the same metric names as the original script (e.g. `cqr_0p95_true_coverage`, `adaptivescp_scale_0p95_true_coverage`).
+
+Differences from the original script:
+\- The ASCP scale model is trained with early stopping (patience 15) and the best validation checkpoint is kept, as implemented in the engine; the original script always trains 60 epochs and keeps the last weights. A trained scale model can be reused with `--ascp-checkpoint`.
+\- The metrics CSV adds `breach_rate` and does not include the calibration-set error columns.
+\- `ADN_AUGMENT_METHOD` names are mapped to the dataset loader's names (`random_attenuation` → `"random attenuation"`, `no_augmentation` → no augmentation) when training a new backbone.
 
