@@ -9,8 +9,9 @@ Supports:
 - Metrics: overall uncertainty/SLA coverage metrics on the full test set,
   plus optional single-sample evaluation with a per-sample uncertainty plot.
 
-This script assumes that `dataset.NomadicLocalizationDataModule` and
-`models.AttentionDenseNet` are available.
+The ADN backbone (`AttentionDenseNet`) and the Nomadic datamodule
+(`NomadicLocalizationDataModule`) are imported from the trustworthy-uq package;
+install it with `pip install -r requirements-portable.txt`.
 """
 
 import math
@@ -31,8 +32,8 @@ from lightning.pytorch.loggers import MLFlowLogger
 from torch import nn
 from torch.utils.data import ConcatDataset, DataLoader, Subset
 
-from dataset import NomadicLocalizationDataModule
-from models import AttentionDenseNet
+from trustworthy_uq.data.nomadic import NomadicLocalizationDataModule
+from trustworthy_uq.localization.backbone import AttentionDenseNet
 
 # ============================================================================
 # User-configurable section
@@ -49,21 +50,14 @@ SINGLE_SCENARIO_ID: int = 0
 
 # Backbone checkpoint handling
 USE_EXISTING_BACKBONE_CHECKPOINT: bool = True
-BACKBONE_CHECKPOINT_PATH: str = r"./mlartifacts/851097306110734214/c5ce26cc459c457fb37c42b721f203d6/artifacts/checkpoints/best_model.ckpt"  # random-attenuation best
+# Published ADN (random attenuation) of the ADN paper, written by fetch_corrected_models.py
+BACKBONE_CHECKPOINT_PATH: str = r"./checkpoints/corrected_labels/best_model.ckpt"
 
-# random attenuation augmentation checkpoint model (best)
-#BACKBONE_CHECKPOINT_PATH = r".\mlartifacts\851097306110734214\c5ce26cc459c457fb37c42b721f203d6\artifacts\checkpoints\best_model.ckpt"
-
-# vanilla augmentation checkpoint model
-#BACKBONE_CHECKPOINT_PATH = r".\mlartifacts\851097306110734214\8a31fb1083504eb580e14437b0002d5c\artifacts\checkpoints\best_model.ckpt"
-
-# no augmentation checkpoint model
-#BACKBONE_CHECKPOINT_PATH = r".\mlartifacts\851097306110734214\4b7c1e2582a04239ab3fbfe0957605c3\artifacts\checkpoints\best_model.ckpt"
+# The vanilla and no-augmentation backbones are not included: train them on the prepared data (TRAIN_ADN_IF_NEEDED).
 
 # CQR head checkpoint handling (only used when METHOD == "CQR")
 USE_EXISTING_CQR_HEAD: bool = True
-#CQR_HEAD_CHECKPOINT_PATH: Optional[str] = r'./833503865933581751/1f258e2818b14bee9d1333e0b7bc5cf1/checkpoints/best_cqr_head.ckpt'  
-CQR_HEAD_CHECKPOINT_PATH: Optional[str] = r'./483259487935076753/fa4d15510f974de586300cc61026b010/checkpoints/best_cqr_head.ckpt'
+CQR_HEAD_CHECKPOINT_PATH: Optional[str] = r'./checkpoints/corrected_labels/best_cqr_head.ckpt'
 # set path if USE_EXISTING_CQR_HEAD is True
 
 # SLA levels
@@ -72,7 +66,8 @@ ALPHAS: List[float] = [1.0 - x for x in SLA_LEVELS]
 
 # Data and MLflow config
 SEED: int = 42
-DATA_DIR: str = "data/nomadic_dataset/ULA_lab_LoS"
+# Written by prepare_kul_nomadic.py. The original download has the wrong labels for this loader.
+DATA_DIR: str = "data/nomadic_dataset_prepared/ULA_lab_LoS"
 TRACKING_URI: str = "http://127.0.0.1:8080" # mlflow server --host 127.0.0.1 --port 8080
 EXPERIMENT_NAME: str = "ADN-Conformal-Unified"
 RUN_NAME: str = "unified_conformal_experiments"
@@ -104,7 +99,7 @@ CQR_HEAD_LR: float = 1e-3
 CQR_HEAD_WEIGHT_DECAY: float = 1e-5
 
 # Output directory
-OUTPUT_DIR: Path = Path("output/unified_conformal_experiments")
+OUTPUT_DIR: Path = Path("output/corrected_labels/unified_conformal_experiments")
 
 # Optional single-sample evaluation
 ENABLE_SINGLE_SAMPLE_EVAL: bool = True
